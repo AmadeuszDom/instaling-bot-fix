@@ -79,11 +79,14 @@ async function login(page) {
 
     blue(`[LOGIN] Logging in as \`${config.login}\`...`);
     await page.goto(config.sites.login);
-
+    try {
+        await clickWait(page, '.fc-button fc-cta-consent fc-primary-button')
+    }
+    catch{}
     await type(page, '#log_email', config.login);
     await type(page, '#log_password', config.password);
 
-    await click(page, '#main-container > div:nth-child(3) > form > div > div:nth-child(3) > button');
+    await clickWait(page, '#main-container > div:nth-child(3) > form > div > div:nth-child(3) > button');
     green('[LOGIN] Logged in!');
 }
 
@@ -100,7 +103,7 @@ async function startSession(page) {
         await clickWait(page, '#continue_session_page > div:nth-child(2) > div');
 
     } catch (error) {
-        await clickWait(page, 'div.btn-start-session');
+        await clickWait(page, '#start_session_button');
     }
 
 }
