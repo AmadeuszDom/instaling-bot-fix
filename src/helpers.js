@@ -70,21 +70,27 @@ async function click(page, selector) {
 }
 */
 
+// Czeka, aż którykolwiek z selektorów będzie widoczny (max 30 s) i zwraca ten selektor
+async function waitForVisible(page, ...selectors) {
+    // polling co 50 ms, bo domyślny requestAnimationFrame staje przy zminimalizowanym oknie
+    const handle = await page.waitForFunction(
+        selectors => selectors.find(s => document.querySelector(s)?.getClientRects().length),
+        {polling: 50},
+        selectors
+    );
+    return handle.jsonValue();
+}
+
 async function clickWait(page, selector, wait_min = config.delays.click_min, wait_max = config.delays.click_max) {
-    // Najpierw czekamy, aż element będzie widoczny
-    //await checkVisibility(page, selector, config.delays.selector);
-
-    // Klikamy i równolegle czekamy na nawigację (jeśli nastąpi)
+    await waitForVisible(page, selector);
     await delay(getRandomInt(wait_min, wait_max));
-    await Promise.all([
-        page.click(selector),
-        page.waitForNavigation({ 
-            waitUntil: 'networkidle0', 
-            timeout: getRandomInt(wait_min, wait_max) 
-        }).catch(() => {})   // ← bardzo ważne: ignorujemy timeout nawigacji
-    ]);
+    await page.click(selector);
+}
 
-    // Opcjonalnie – dodatkowy mały losowy delay po nawigacji (jeśli chcesz zachować stary charakter)
+// Klik przez DOM: działa od razu, nawet gdy przycisk zasłania popup (streak, zgoda na cookies)
+async function clickNow(page, selector) {
+    await waitForVisible(page, selector);
+    await page.$eval(selector, element => element.click());
 }
 
 /*async function clickWait(page, selector, wait_min = config.delays.click_min, wait_max = config.delays.click_max) {
@@ -102,7 +108,7 @@ async function delay(time) {
 }
 
 async function savePage(page, i) {
-    if (!page) return;
+    if (!page || (!config.debug && i !== 'error')) return;
     return Promise.all([
         page.screenshot({path: `screenshots/answer-${i}.png`}),
         fs.writeFile(`pages/answer-${i}.html`, await page.evaluate(() => document.documentElement.innerHTML), 'utf-8')
@@ -119,12 +125,6 @@ async function checkVisibility(page, selector, delay = 1000) {
     return page.waitForSelector(selector, {hidden: false, timeout: delay});
 }
 
-async function isVisible(page, selector, delay) {
-    return checkVisibility(page, selector, delay)
-        .then(() => false)
-        .catch(() => true);
-}
-
 function canLogin() {
     return config.login && config.password;
 }
@@ -138,10 +138,11 @@ module.exports = {
     getText: getText,
     click: click,
     clickWait: clickWait,
+    clickNow: clickNow,
+    waitForVisible: waitForVisible,
     type: type,
     delay: delay,
     getRandomInt: getRandomInt,
-    isVisible: isVisible,
     canLogin: canLogin,
     useFeature: useFeature,
     savePage: savePage,
