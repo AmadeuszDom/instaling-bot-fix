@@ -34,8 +34,8 @@ npm run start
 - `sites` - używane strony
   - `login` - strona na której bot ma się zalogować
 - `delays` - czas oczekiwania w milisekundach na podane czynności (1 s = 1000 ms), bot losuje czas oczekiwania między min a max
-  - `click_min` - minimalny czas oczekiwania po kliknięciu w przycisk
-  - `click_max` - maksymalny czas oczekiwania po kliknięciu w przycisk
+  - `click_min` - minimalny czas oczekiwania przed kliknięciem w przycisk
+  - `click_max` - maksymalny czas oczekiwania przed kliknięciem w przycisk
   - `type_min` - minimalny czas wpisywania tekstu w pole tekstowe
   - `type_max` - maksymalny czas wpisywania tekstu w pole tekstowe
   - `selector` - czas oczekiwania na dowolny element na stronie, aby móc go np. przeczytać (jeśli masz naprawdę powolny internet to możesz spróbować zwiększyć tę wartość)
@@ -49,4 +49,4 @@ npm run start
 - `show_browser` - umożliwia widzenie przeglądarki na żywo, bądź jej ukrycie, przydatne jeśli bot jest uruchamiany na Linuxie gdzie nie mamy GUI (wtedy należy wpisać `false`, gdyż bot nie wystartuje)
 - `open_devtools` - pozwala na otwarcie narzędzi deweloperskich razem ze startem bota (uwaga! `show_browser` jest wtedy traktowany jako `true`)
 - `mute_audio` - pozwala na wyciszenie dźwięku z przeglądarki
-- `debug` - umożliwia wyświetlanie dodatkowych logów z przeglądarki (nie są one wysyłane przez webhook!)
+- `debug` - umożliwia wyświetlanie dodatkowych logów z przeglądarki (nie są one wysyłane przez webhook!) oraz zapisuje zrzut każdego pytania w `pages/` i `screenshots/` (błędy zapisywane są zawsze)

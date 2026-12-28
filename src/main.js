@@ -1,6 +1,6 @@
 const puppeteer = require('puppeteer');
 const config = require('../config/Config.json');
-const {getText, click, clickWait, type, isVisible, canLogin, useFeature, savePage, prepare, eventer, delay} = require('./helpers.js');
+const {getText, click, clickWait, clickNow, waitForVisible, type, canLogin, useFeature, savePage, prepare, eventer, delay} = require('./helpers.js');
 const {green, yellow, red, blue, error} = require('./printer.js');
 const chalk = require('chalk');
 const {insertWord, getWord, saveWords} = require('./words.js');
@@ -22,10 +22,8 @@ const lastTyped = new Map();
         await login(page);
         await startSession(page);
         try {
-            // Jak się wypierdoli to znaczy że koniec i można zamknąć
-            while (true) {
-                await answerQuestion(page);
-            }
+            while (await answerQuestion(page));
+            await handleStop(page);
         } catch (e) {
             error(e);
             await savePage(page, 'error');
@@ -78,37 +76,26 @@ async function login(page) {
     });
 
     blue(`[LOGIN] Logging in as \`${config.login}\`...`);
-    await page.goto(config.sites.login);
-    try {
-        await clickWait(page, '.fc-button fc-cta-consent fc-primary-button')
-    }
-    catch{}
+    await page.goto(config.sites.login, {waitUntil: 'domcontentloaded'});
     await type(page, '#log_email', config.login);
     await type(page, '#log_password', config.password);
 
-    await clickWait(page, '#main-container > div:nth-child(3) > form > div > div:nth-child(3) > button');
+    await clickNow(page, '#main-container > div:nth-child(3) > form > div > div:nth-child(3) > button');
+    await waitForVisible(page, 'a.btn-start-session');
     green('[LOGIN] Logged in!');
 }
 
 async function startSession(page) {
     blue('[START] Starting...');
-    try {
-        await clickWait(page, '#streak-button-close');
-    } catch (e) {
-        yellow("Nie bylo informacji o streak\'u");
-    }
-    await clickWait(page, 'a.btn-start-session');
-
-    try {
-        await clickWait(page, '#continue_session_page > div:nth-child(2) > div');
-
-    } catch (error) {
-        await clickWait(page, '#start_session_button');
-    }
-
+    await clickNow(page, 'a.btn-start-session');
+    await clickNow(page, await waitForVisible(page, '#continue_session_button > button', '#start_session_button > button'));
 }
 
+// Zwraca false, gdy sesja się skończyła
 async function answerQuestion(page) {
+    const state = await waitForVisible(page, '#check', '#dont_know_new', '#return_mainpage');
+    if (state === '#return_mainpage') return false;
+
     i++;
     await savePage(page, i);
     blue(`[ANSWER ${i}] Detecting word...`);
@@ -125,8 +112,9 @@ async function answerQuestion(page) {
     const englishes = translation?.map?.(obj => obj.english) ?? [];
     const english = englishes.find(word => !lastTyped.get(word)) ?? uniqueRandomArray(englishes)();
 
-    if (!isVisible(page, '#new_word_form')) {
-        return newWord(page);
+    if (state === '#dont_know_new') {
+        await newWord(page);
+        return true;
     } else {
         if (english) {
             green(`[ANSWER ${i}] Found translation for: \`${chalk.white(polish)}\`: \`${chalk.cyan(english)}\``);
@@ -142,6 +130,7 @@ async function answerQuestion(page) {
         }
 
         await clickWait(page, '#check');
+        await waitForVisible(page, '#next_word');
 
         const valid_english = (await getText(page, '#word')).trim();
         blue(`[ANSWER ${i}] Valid translation for: \`${chalk.white(polish)}\` is: \`${chalk.cyan(valid_english)}\``);
@@ -156,6 +145,7 @@ async function answerQuestion(page) {
 
     blue(`[ANSWER ${i}] Next word!`);
     await clickWait(page, '#next_word');
+    return true;
 }
 
 async function newWord(page) {
@@ -166,9 +156,10 @@ async function newWord(page) {
     } else {
         await savePage(page, `${i}_feature_0`);
         await clickWait(page, '#dont_know_new');
+        const next = await waitForVisible(page, '#next_word', '#skip');
         await savePage(page, `${i}_feature_1`);
         blue(`[ANSWER ${i}] Next word!`);
-        await clickWait(page, '#skip > #next_word');
+        await clickWait(page, next);
     }
 }
 
