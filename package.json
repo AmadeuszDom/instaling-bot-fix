@@ -4,7 +4,8 @@
   "description": "",
   "main": "src/main.js",
   "scripts": {
-    "start": "node src/main.js"
+    "start": "node src/main.js",
+    "test": "node src/telegram.test.js"
   },
   "keywords": [],
   "author": "PanSzelescik",

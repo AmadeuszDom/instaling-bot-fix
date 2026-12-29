@@ -5,15 +5,47 @@ const {green, yellow, red, blue, error} = require('./printer.js');
 const chalk = require('chalk');
 const {insertWord, getWord, saveWords} = require('./words.js');
 const uniqueRandomArray = require('unique-random-array');
+const {sendReport} = require('./telegram.js');
 
 let i = 0;
 const lastTyped = new Map();
 
+// Dane do raportu na Telegram
+const started = Date.now();
+let stage = 'starting up';
+let questions = 0;
+let words = 0;
+let failure;
+let sent;
+
+// Zapamiętuje tylko pierwszy błąd, kolejne są zwykle jego skutkiem
+function fail(err) {
+    if (!failure) failure = {stage, err};
+}
+
+// Jeden raport na uruchomienie, nawet gdy popup i główna pętla zgłoszą błąd jednocześnie
+function report() {
+    if (!sent) sent = sendReport({failure, questions, words, ms: Date.now() - started});
+    return sent;
+}
+
 // MAIN
 (async () => {
+    try {
+        await run();
+    } catch (err) {
+        fail(err);
+        throw err;
+    } finally {
+        await report();
+    }
+})();
+
+async function run() {
     let page;
     try {
-        if (!canLogin) {
+        if (!canLogin()) {
+            fail(new Error('login or password missing in config/Config.json'));
             red('Please type in config/Config.json your login and password!');
             return;
         }
@@ -22,21 +54,25 @@ const lastTyped = new Map();
         await login(page);
         await startSession(page);
         try {
-            while (await answerQuestion(page));
+            stage = 'answering questions';
+            while (await answerQuestion(page)) questions++;
+            stage = 'saving and closing';
             await handleStop(page);
         } catch (e) {
+            fail(e);
             error(e);
             await savePage(page, 'error');
             await handleStop(page);
             //eventer.emit('stopBot', 0);
         }
     } catch (err) {
+        fail(err);
         error(err);
         await savePage(page, 'error');
         await handleStop(page);
         //eventer.emit('stopBot', 1);
     }
-})();
+}
 
 async function start() {
     const options = {
@@ -69,12 +105,16 @@ async function login(page) {
     page.on('dialog', async dialog => {
         red(`Dialog: \`${dialog.message()}\``);
         if (dialog.message() === 'Błąd połączenia') {
-            error(new Error('Błąd połączenia'));
+            const err = new Error('Błąd połączenia');
+            fail(err);
+            error(err);
+            await report();
             eventer.emit('stopBot', 1);
         }
         await dialog.dismiss();
     });
 
+    stage = 'logging in';
     blue(`[LOGIN] Logging in as \`${config.login}\`...`);
     await page.goto(config.sites.login, {waitUntil: 'domcontentloaded'});
     await type(page, '#log_email', config.login);
@@ -86,6 +126,7 @@ async function login(page) {
 }
 
 async function startSession(page) {
+    stage = 'starting the session';
     blue('[START] Starting...');
     await clickNow(page, 'a.btn-start-session');
     await clickNow(page, await waitForVisible(page, '#continue_session_button > button', '#start_session_button > button'));
@@ -140,6 +181,7 @@ async function answerQuestion(page) {
         if (valid_english && !englishes.find(word => word === valid_english)) {
             yellow(`[ANSWER ${i}] Saving translation for: \`${chalk.white(polish)}\`: \`${chalk.cyan(valid_english)}\``);
             await insertWord(polish, valid_english, sentence);
+            words++;
         }
     }
 
