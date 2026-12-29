@@ -1,0 +1,24 @@
+{
+    "login": "your_login",
+    "password": "your_password",
+    "sites": {
+        "login": "https://instaling.pl/teacher.php?page=login"
+    },
+    "delays": {
+        "click_min": 800,
+        "click_max": 1500,
+        "type_min": 50,
+        "type_max": 100,
+        "selector": 3000
+    },
+    "valid_chance": 1,
+    "show_browser": true,
+    "open_devtools": false,
+    "mute_audio": true,
+    "debug": false,
+    "webhook": "",
+    "telegram": {
+        "token": "",
+        "chat_id": ""
+    }
+}
