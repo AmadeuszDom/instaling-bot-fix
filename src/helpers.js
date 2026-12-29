@@ -103,6 +103,11 @@ async function type(page, selector, text, delay) {
     return page.type(selector, text, {delay: delay ?? getRandomInt(config.delays.type_min, config.delays.type_max)});
 }
 
+// Wstawia całość naraz: popup ze zgodą na cookies zabiera fokus w trakcie pisania i ucina tekst
+async function fill(page, selector, text) {
+    await page.$eval(selector, (element, text) => { element.value = text; }, text);
+}
+
 async function delay(time) {
     return new Promise(resolve => setTimeout(resolve, time));
 }
@@ -141,6 +146,7 @@ module.exports = {
     clickNow: clickNow,
     waitForVisible: waitForVisible,
     type: type,
+    fill: fill,
     delay: delay,
     getRandomInt: getRandomInt,
     canLogin: canLogin,
