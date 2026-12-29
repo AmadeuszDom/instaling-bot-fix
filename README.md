@@ -46,4 +46,7 @@ npm run start
 - `open_devtools` - pozwala na otwarcie narzędzi deweloperskich razem ze startem bota (uwaga! `show_browser` jest wtedy traktowany jako `true`)
 - `mute_audio` - pozwala na wyciszenie dźwięku z przeglądarki
 - `webhook` - (opcjonalne) adres webhooka Discord, na który bot wysyła logi
+- `telegram` - (opcjonalne) po każdym uruchomieniu bot wysyła na Telegram wiadomość z wynikiem (sukces lub błąd z krótkim opisem)
+  - `token` - token bota od [@BotFather](https://t.me/BotFather)
+  - `chat_id` - ID czatu: napisz cokolwiek do swojego bota, otwórz `https://api.telegram.org/bot<TOKEN>/getUpdates` i skopiuj `message.chat.id`
 - `debug` - umożliwia wyświetlanie dodatkowych logów z przeglądarki (nie są one wysyłane przez webhook!) oraz zapisuje zrzut każdego pytania w `pages/` i `screenshots/` (błędy zapisywane są zawsze)
