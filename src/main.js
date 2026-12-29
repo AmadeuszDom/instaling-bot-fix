@@ -1,6 +1,6 @@
 const puppeteer = require('puppeteer');
 const config = require('../config/Config.json');
-const {getText, click, clickWait, clickNow, waitForVisible, type, canLogin, useFeature, savePage, prepare, eventer, delay} = require('./helpers.js');
+const {getText, click, clickWait, clickNow, waitForVisible, type, fill, canLogin, useFeature, savePage, prepare, eventer, delay} = require('./helpers.js');
 const {green, yellow, red, blue, error} = require('./printer.js');
 const chalk = require('chalk');
 const {insertWord, getWord, saveWords} = require('./words.js');
@@ -9,6 +9,8 @@ const {sendReport} = require('./telegram.js');
 
 let i = 0;
 const lastTyped = new Map();
+// Synonimy i literówki: strona nie podaje wtedy właściwego słowa i pyta o nie ponownie
+const synonyms = new Set();
 
 // Dane do raportu na Telegram
 const started = Date.now();
@@ -117,8 +119,8 @@ async function login(page) {
     stage = 'logging in';
     blue(`[LOGIN] Logging in as \`${config.login}\`...`);
     await page.goto(config.sites.login, {waitUntil: 'domcontentloaded'});
-    await type(page, '#log_email', config.login);
-    await type(page, '#log_password', config.password);
+    await fill(page, '#log_email', config.login);
+    await fill(page, '#log_password', config.password);
 
     await clickNow(page, '#main-container > div:nth-child(3) > form > div > div:nth-child(3) > button');
     await waitForVisible(page, 'a.btn-start-session');
@@ -151,7 +153,9 @@ async function answerQuestion(page) {
 
     const translation = await getWord(polish, sentence);
     const englishes = translation?.map?.(obj => obj.english) ?? [];
-    const english = englishes.find(word => !lastTyped.get(word)) ?? uniqueRandomArray(englishes)();
+    // Bez kandydatów pole zostaje puste, a strona pokazuje właściwe słowo
+    const candidates = englishes.filter(word => !synonyms.has(`${sentence}|${word}`));
+    const english = candidates.find(word => !lastTyped.get(word)) ?? uniqueRandomArray(candidates)();
 
     if (state === '#dont_know_new') {
         await newWord(page);
@@ -175,8 +179,11 @@ async function answerQuestion(page) {
 
         const valid_english = (await getText(page, '#word')).trim();
         blue(`[ANSWER ${i}] Valid translation for: \`${chalk.white(polish)}\` is: \`${chalk.cyan(valid_english)}\``);
+        // Podane słowo jest właściwe, nawet jeśli wcześniej wpadła w nim literówka
+        synonyms.delete(`${sentence}|${valid_english}`);
         if (english) {
             lastTyped.set(english, english !== valid_english);
+            if (!valid_english) synonyms.add(`${sentence}|${english}`);
         }
         if (valid_english && !englishes.find(word => word === valid_english)) {
             yellow(`[ANSWER ${i}] Saving translation for: \`${chalk.white(polish)}\`: \`${chalk.cyan(valid_english)}\``);
